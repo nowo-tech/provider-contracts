@@ -11,7 +11,7 @@ What you can choose is in the constructors of the default classes:
 | `PersonalScopeProvider` | label (translated by you), type, icon, description | type `personal` |
 | `FixedActorProvider` | the actor | nobody |
 | `FixedFeatureGate` | feature name => on or off | no feature known |
-| `ArrayPeopleDirectory` | people | nobody known |
+| `ArrayPeopleDirectory` | people; it does not look at the viewer, so list only what everybody may see | nobody known |
 | `ArrayValueProvider` | `namespace.key` => value | — |
 
 How a bundle finds your provider (an alias or a key of its own) is in the documentation of that bundle. See

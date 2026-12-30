@@ -15,7 +15,7 @@ A bundle asks through these interfaces. The host application answers them in **o
 
 This package is **FrankenPHP worker mode friendly**.
 
-> **Status: 0.1.0, not released yet.** Every 0.x release only adds. A breaking change waits for 1.0.
+> **Status: 0.1.** A first bundle is still to try the contracts. Every 0.x release only adds. A breaking change waits for 1.0.
 
 ## The contracts
 

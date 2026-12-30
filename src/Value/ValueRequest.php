@@ -25,7 +25,8 @@ final readonly class ValueRequest
     /**
      * @param string $namespace the bundle, e.g. "task_board"
      * @param string $key the setting, e.g. "attachments.max_size"
-     * @param ScopeRef|null $scope null = the whole installation
+     * @param ScopeRef|null $scope null = the whole installation. Never use it for "I could not find the scope": the
+     *                             answer would be the value of the installation, perhaps its secret
      *
      * @throws InvalidProviderArgument when the namespace or the key is malformed
      */

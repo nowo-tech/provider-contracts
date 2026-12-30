@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-First version, planned as 0.1.0. Every 0.x release only adds; a breaking change waits for 1.0.
+Every 0.x release only adds; a breaking change waits for 1.0.
 
 ### Added
 
@@ -33,4 +33,5 @@ First version, planned as 0.1.0. Every 0.x release only adds; a breaking change 
 - Documentation with one complete host class that the tests run, the design decisions, and the plan for a pilot in
   TaskBoardBundle.
 
+[0.1.0]: https://github.com/nowo-tech/provider-contracts/releases/tag/v0.1.0
 [Unreleased]: https://github.com/nowo-tech/provider-contracts/commits/main

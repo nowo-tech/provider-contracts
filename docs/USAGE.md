@@ -522,8 +522,17 @@ asks once.
 Never put the result of `reveal()` in an object with a public getter, a log or a message.
 
 Values from a database usually arrive as strings, so convert and check them. Never ask a provider for a security switch,
-a database address or a root key: those come from the environment only (REQ-RUNTIME-004). When a value must belong to the
-scope itself, such as an organization's own API key, compare `$provided->scope` with the scope you asked for.
+a database address or a root key: those come from the environment only (REQ-RUNTIME-004).
+
+When a value must belong to the scope itself, such as an organization's own API key, compare the scopes, and check first
+that you have one:
+
+```php
+$own = $scope !== null && $provided?->scope?->equals($scope) === true;
+```
+
+Without the first check, a scope you failed to find asks for the installation's value and then accepts it. A null scope
+means the whole installation and nothing else: when you cannot find the scope, stop, and do not ask.
 
 With [`nowo-tech/runtime-setting-contract`](https://github.com/nowo-tech/runtime-setting-contract) as the engine,
 `RuntimeSettingId::of($request->namespace, $request->key)` accepts every `ValueRequest`. Its resolver has no scope, so an

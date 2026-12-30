@@ -19,6 +19,19 @@ use RuntimeException;
 
 final class FeatureTest extends TestCase
 {
+    public function testAFixedGateKeepsItsAnswers(): void
+    {
+        $on       = true;
+        $features = ['crm' => &$on];
+        $gate     = new FixedFeatureGate($features);
+
+        // The element is a PHP reference, so without a copy this changes the gate too.
+        $features['crm'] = false;
+
+        self::assertSame(['crm' => false], $features);
+        self::assertTrue($gate->decideFeature(new FeatureRequest('crm')));
+    }
+
     public function testAFixedGateSaysOnOffOrNotKnown(): void
     {
         $gate = new FixedFeatureGate(['crm' => true, 'dns' => false]);
