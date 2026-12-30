@@ -2,7 +2,7 @@
 
 **Feature Branch**: `feat/initial-contracts`
 **Created**: 2026-12-30
-**Status**: Implemented, not released (0.1.0)
+**Status**: Implemented (0.1.0)
 **Input**: Owner approval of 2026-12-30: one small package with the questions bundles ask their host application, and a
 pilot in TaskBoardBundle afterwards.
 

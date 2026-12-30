@@ -22,7 +22,7 @@ final readonly class FeatureRequest
 
     /**
      * @param string $feature a constant of the bundle, such as "crm" or "task_board.client_api"
-     * @param ScopeRef|null $scope null = the whole installation
+     * @param ScopeRef|null $scope null = the whole installation; it does not mean "in any scope of the actor"
      * @param ActorRef|null $actor null = no person is known, so the answer is for the scope alone: a public page, a
      *                             background job
      *

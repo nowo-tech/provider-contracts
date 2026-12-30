@@ -20,6 +20,7 @@ use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionMethod;
 use RuntimeException;
+use SensitiveParameterValue;
 use Throwable;
 use TypeError;
 
@@ -271,11 +272,26 @@ final class ValueTest extends TestCase
             }
         };
 
+        // With the arguments in the trace, as on a development machine.
+        $before = ini_get('zend.exception_ignore_args');
+        ini_set('zend.exception_ignore_args', '0');
+
         try {
             (new ChainValueProvider($careless, new ArrayValueProvider(['chat.a' => 1])))->findValues(new BatchValueRequest('chat', ['a']));
             self::fail('It must be refused.');
         } catch (InvalidProviderArgument $e) {
-            self::assertStringNotContainsString(self::SECRET, $e->getMessage() . $e->getTraceAsString());
+            $frames = [];
+            foreach ($e->getTrace() as $frame) {
+                if (($frame['class'] ?? '') === ChainValueProvider::class) {
+                    $frames[$frame['function']] = $frame['args'] ?? [];
+                }
+            }
+
+            self::assertArrayHasKey('checked', $frames);
+            self::assertInstanceOf(SensitiveParameterValue::class, $frames['checked'][0]);
+            self::assertStringNotContainsString(self::SECRET, $e->getMessage() . print_r($frames['checked'], true));
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $before);
         }
     }
 

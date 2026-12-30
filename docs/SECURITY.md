@@ -86,4 +86,4 @@ escape names and labels; check an avatar URL; validate each configuration value.
 | `composer audit` clean | ✅ (checked in CI) |
 | No secrets / personal data in logs | ✅ (no logging; values hidden) |
 | Cryptography, permissions, limits | Permissions: see above. No cryptography |
-| REQ-SEC-004 AI audit recorded | ⏳ first audit 2026-12-30: 4 medium and 13 low findings, addressed in this version; re-check before the tag |
+| REQ-SEC-004 AI audit recorded | ✅ (2026-12-30: first audit and two re-checks; every medium finding fixed) |
