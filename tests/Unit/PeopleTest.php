@@ -136,6 +136,31 @@ final class PeopleTest extends TestCase
         self::assertSame(3, $refused);
     }
 
+    public function testAPersonWithoutFieldsIsHiddenFromTheRestOfTheChain(): void
+    {
+        $hidden = new Person(new ActorRef('1'));
+        $chain  = new ChainPeopleDirectory(new ArrayPeopleDirectory($hidden), new ArrayPeopleDirectory($this->person('1', 'One'), $this->person('2', 'Two')));
+
+        $people = People::ask($chain, new PeopleRequest($this->actors('1', '2')));
+
+        self::assertEquals($hidden, $people->of(new ActorRef('1')));
+        self::assertSame('Two', $people->of(new ActorRef('2'))?->name);
+        self::assertSame([], $people->missing);
+    }
+
+    public function testAnInternalRequestIsExplicitAndHasNoViewer(): void
+    {
+        self::assertFalse((new PeopleRequest([]))->internal);
+
+        // The chain asks the next directory with withActors(): the flag must stay.
+        self::assertTrue((new PeopleRequest([], internal: true))->withActors($this->actors('1'))->internal);
+
+        $this->expectException(InvalidProviderArgument::class);
+        $this->expectExceptionMessage('An internal request has no viewer.');
+
+        new PeopleRequest([], viewer: new ActorRef('1'), internal: true);
+    }
+
     private function person(string $id, string $name): Person
     {
         return new Person(new ActorRef($id), $name, '/avatar/' . $id, [new ScopeRef('team', '7')], $id . '@example.org');

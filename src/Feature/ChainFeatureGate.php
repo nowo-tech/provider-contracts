@@ -56,8 +56,9 @@ final readonly class ChainFeatureGate implements BatchFeatureGateInterface
             foreach ($open as $feature) {
                 $answer = $given[$feature] ?? null;
 
-                if ($answer === true || $answer === false) {
-                    $answers[$feature] = $answer;
+                // Something that is neither true nor null is a careless no, and as final as a real one.
+                if ($answer !== null) {
+                    $answers[$feature] = $answer === true;
                 }
             }
         }

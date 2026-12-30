@@ -30,27 +30,40 @@ final readonly class PeopleRequest
     /** @var list<ActorRef> without repeats */
     public array $actors;
 
+    /** @var list<PersonField> */
+    public array $fields;
+
     /**
      * @param array<ActorRef> $actors
      * @param list<PersonField> $fields
      * @param ScopeRef|null $scope where the people are shown; null = no scope in particular
-     * @param ActorRef|null $viewer who will see the answer: give it for every page, because a directory hides people and
-     *                              fields by it; null = nobody in particular (a mail, a background job)
+     * @param ActorRef|null $viewer the signed-in person who will see the answer; null = nobody is signed in: a public page
+     *                              or an anonymous visitor, who gets the least
      * @param int $avatarSize side of the picture, in pixels
+     * @param bool $internal true = no person will see the answer, for example a job that looks up addresses to send to. A
+     *                       directory may then give every field. Never set it for a page, nor for a mail that shows people
+     *                       to its reader: the reader is the viewer
      *
-     * @throws InvalidProviderArgument when the avatar size is not positive or a list holds something else
+     * @throws InvalidProviderArgument when the avatar size is not positive, a list holds something else, or an internal
+     *                                 request has a viewer
      */
     public function __construct(
         array $actors,
-        public array $fields = [PersonField::Name],
+        array $fields = [PersonField::Name],
         public ?ScopeRef $scope = null,
         public ?ActorRef $viewer = null,
         public int $avatarSize = self::DEFAULT_AVATAR_SIZE,
+        public bool $internal = false,
     ) {
         if ($avatarSize < 1) {
             throw InvalidProviderArgument::because('An avatar size must be at least 1 pixel.');
         }
 
+        if ($internal && $viewer instanceof ActorRef) {
+            throw InvalidProviderArgument::because('An internal request has no viewer.');
+        }
+
+        $fields = Syntax::detachedList($fields);
         Syntax::assertInstances($actors, ActorRef::class, 'The list of actors');
         Syntax::assertInstances($fields, PersonField::class, 'The list of fields');
 
@@ -62,6 +75,7 @@ final readonly class PeopleRequest
         }
 
         $this->actors = array_values($unique);
+        $this->fields = $fields;
     }
 
     public function wants(PersonField $field): bool
@@ -76,6 +90,6 @@ final readonly class PeopleRequest
      */
     public function withActors(array $actors): self
     {
-        return new self($actors, $this->fields, $this->scope, $this->viewer, $this->avatarSize);
+        return new self($actors, $this->fields, $this->scope, $this->viewer, $this->avatarSize, $this->internal);
     }
 }

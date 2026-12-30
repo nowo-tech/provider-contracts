@@ -53,6 +53,8 @@ through `People`, **Then** only what it asked for is there.
 - **FR-REF-004**: `equals()` compares byte for byte.
 - **FR-REF-005**: `unserialize()` runs the checks of the constructor. A missing field with a default gets it; a missing
   field without one, an unknown field or a wrong type is refused.
+- **FR-REF-006**: A list in a value object holds copies: a PHP reference in the given array or in a stored payload cannot
+  change it.
 
 ### Ports
 
@@ -60,20 +62,22 @@ through `People`, **Then** only what it asked for is there.
 - **FR-ACT-001**: `ActorProviderInterface` answers a person who may act, or null. `ActorMapperInterface` answers any person
   of the host application, active or not; null means "not a person".
 - **FR-SCO-001**: `ScopeProviderInterface` lists scopes for a purpose and checks a choice again. A `ScopeDecision` is final;
-  null means "not mine", and refused when nobody decides.
+  null means "not mine", and refused when nobody decides. `ScopeGate` gives a bundle the scope or null.
 - **FR-SCO-002**: `ScopeDirectoryInterface` names stored scopes, a page at a time.
 - **FR-SCO-003**: `TenantProviderInterface` answers the tenant for a purpose; null means none, never all. A tenant is a
   `ScopeRef`.
 - **FR-ACC-001**: A decider answers true, false or null (not known). `AccessGate` grants only on true.
 - **FR-ACC-002**: `BatchAccessDeciderInterface` answers for a page. Without it the gate asks one by one, with the same
-  result. Unknown keys and answers that are not booleans are ignored.
+  result. Unknown keys are ignored; an answer that is neither true nor null is a final no.
 - **FR-ACC-003**: An access request can name related subjects. A decider that does not declare every name through
   `RelatedAccessDeciderInterface` never grants it.
 - **FR-FEA-001**: `FeatureGateInterface` answers on, off or not known; `BatchFeatureGateInterface` for many features.
 - **FR-PEO-001**: `PeopleDirectoryInterface` answers for many people at once and only for the fields named; `People`
-  enforces both.
+  enforces both. Without a viewer nobody is signed in and gets the least; only `internal` means that no person sees the
+  answer, and it excludes a viewer. A `Person` without fields hides somebody from the rest of a chain.
 - **FR-VAL-001**: `ValueProviderInterface` separates "not known" from "known and null", and says where a value was found.
-  `BatchValueProviderInterface` finds many. A value of another scope than the one asked for is an error.
+  `BatchValueProviderInterface` finds many. A value of another scope than the one asked for, or an answer that
+  is not a `ProvidedValue`, is an error.
 - **FR-VAL-002**: `ProvidedValue` hides its value from dumps, exports, stack traces and serialisers that read public getters, and
   refuses serialisation.
 
@@ -91,7 +95,7 @@ through `People`, **Then** only what it asked for is there.
 
 ## Success Criteria
 
-- **SC-001**: **54/54** files under `src/` mapped in [`code-inventory.md`](code-inventory.md).
+- **SC-001**: **55/55** files under `src/` mapped in [`code-inventory.md`](code-inventory.md).
 - **SC-002**: Line and method coverage of `src/` = 100% (CI gate).
 - **SC-003**: The host class in `docs/USAGE.md` is the one the tests run.
 
@@ -105,5 +109,5 @@ through `People`, **Then** only what it asked for is there.
 
 ```bash
 make release-check
-git ls-files src | wc -l   # 54
+git ls-files src | wc -l   # 55
 ```

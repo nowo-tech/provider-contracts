@@ -29,9 +29,12 @@ final readonly class AccessRequest
 {
     use RestoresChecked;
 
+    /** @var array<string, SubjectRef> by name */
+    public array $related;
+
     /**
      * @param string $action a constant of the bundle, such as "task_board.board.create"
-     * @param ActorRef|null $actor null = nobody (anonymous visitor or background job)
+     * @param ActorRef|null $actor null = nobody is signed in, which gives the least rights, also in a background job
      * @param ScopeRef|null $scope null = outside any scope; it does not mean "in every scope"
      * @param SubjectRef|null $subject null = the action in general (list, create, open the settings)
      * @param array<string, SubjectRef> $related what else the question is about, by name, such as ['board' => …]; a name is
@@ -44,14 +47,17 @@ final readonly class AccessRequest
         public ?ActorRef $actor,
         public ?ScopeRef $scope = null,
         public ?SubjectRef $subject = null,
-        public array $related = [],
+        array $related = [],
     ) {
         Syntax::assertName($action, 'An action');
+        $related = Syntax::detached($related);
         Syntax::assertInstances($related, SubjectRef::class, 'The list of related subjects');
 
         foreach (array_keys($related) as $name) {
             Syntax::assertType((string) $name, 'A related name');
         }
+
+        $this->related = $related;
     }
 
     /**

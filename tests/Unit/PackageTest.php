@@ -28,6 +28,7 @@ use function str_starts_with;
 use function strlen;
 use function strtolower;
 use function substr;
+use function substr_count;
 
 use const JSON_THROW_ON_ERROR;
 
@@ -109,7 +110,12 @@ final class PackageTest extends TestCase
         $example = (string) file_get_contents($this->root() . '/tests/Fixtures/HostProviders.php');
         $guide   = (string) file_get_contents($this->root() . '/docs/USAGE.md');
 
+        $user = (string) file_get_contents($this->root() . '/tests/Fixtures/User.php');
+
         self::assertStringContainsString("```php\n" . $example . '```', $guide, 'Copy tests/Fixtures/HostProviders.php into docs/USAGE.md.');
+        self::assertStringContainsString("```php\n" . $user . '```', $guide, 'Copy tests/Fixtures/User.php into docs/USAGE.md.');
+        self::assertSame(1, substr_count($guide, 'final readonly class HostProviders'));
+        self::assertSame(1, substr_count($guide, 'final readonly class User'));
     }
 
     /**

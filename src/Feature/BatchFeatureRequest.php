@@ -7,6 +7,7 @@ namespace Nowo\ProviderContracts\Feature;
 use Nowo\ProviderContracts\Actor\ActorRef;
 use Nowo\ProviderContracts\Exception\InvalidProviderArgument;
 use Nowo\ProviderContracts\Internal\RestoresChecked;
+use Nowo\ProviderContracts\Internal\Syntax;
 use Nowo\ProviderContracts\Scope\ScopeRef;
 
 /**
@@ -19,16 +20,23 @@ final readonly class BatchFeatureRequest
 {
     use RestoresChecked;
 
+    /** @var list<string> */
+    public array $features;
+
     /**
      * @param list<string> $features constants of the bundle, see {@see FeatureRequest::$feature}
      *
      * @throws InvalidProviderArgument when a feature name is malformed
      */
     public function __construct(
-        public array $features,
+        array $features,
         public ?ScopeRef $scope = null,
         public ?ActorRef $actor = null,
     ) {
+        $features = Syntax::detachedList($features);
+        Syntax::assertStrings($features, 'The list of features');
+
+        $this->features = $features;
         $this->single();
     }
 

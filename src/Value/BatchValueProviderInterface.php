@@ -16,7 +16,8 @@ namespace Nowo\ProviderContracts\Value;
 interface BatchValueProviderInterface extends ValueProviderInterface
 {
     /**
-     * @return array<string, ProvidedValue> by {@see ValueRequest::name()}; a missing name means "not known"
+     * @return array<string, ProvidedValue> by {@see ValueRequest::name()}; a missing name means "not known". Anything that is
+     *                                      not a ProvidedValue is an error
      */
     public function findValues(BatchValueRequest $request): array;
 }

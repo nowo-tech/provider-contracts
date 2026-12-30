@@ -50,16 +50,17 @@ Action, feature, purpose and setting names below are proposals. They become publ
 | `TaskTabVisibilityInterface` | `AccessDeciderInterface` | complete | `task_board.tab.view`, subject `task`, related `tab` |
 | `TaskObjectLinkVisibilityInterface` | `AccessDeciderInterface`, in batch | part | `task_board.link.view`, subject = type and id of the linked object. A link type with a hyphen or a dot is not a valid subject type and is refused |
 | `TaskApiPlanGateInterface` | `FeatureGateInterface`, feature `task_board` | part | with a tenant: complete. Without one the port asks "on any account of this person"; the adapter sends no scope and the actor, and the host class must answer that |
-| `TaskMemberAvatarResolverInterface` | `PeopleDirectoryInterface`, field `Avatar` | complete | user objects to `ActorRef` through `ActorMapperInterface`; `urlFor()` is a list of one; `AvatarUrlPolicy` still checks the URL |
-| `MemberCardDirectoryInterface` | `PeopleDirectoryInterface`, fields `Name`, `Avatar` | complete | `TaskBoardUserRef` to `ActorRef`, `Person` to `MemberCard`. Never asks for the e-mail address, as the port demands |
-| `TaskBoardTeamMembershipResolverInterface` | `PeopleDirectoryInterface`, field `Teams` | complete | a list of one; `idIfType('team')`. These ids open boards: null means no team, and an exception goes through |
+| `TaskMemberAvatarResolverInterface` | `PeopleDirectoryInterface`, field `Avatar` | complete | user objects to `ActorRef` through `ActorMapperInterface`; the port has no viewer, so the adapter takes the signed-in person from `ActorProviderInterface`; `urlFor()` is a list of one; `AvatarUrlPolicy` still checks the URL |
+| `MemberCardDirectoryInterface` | `PeopleDirectoryInterface`, fields `Name`, `Avatar` | complete | `TaskBoardUserRef` to `ActorRef`, `Person` to `MemberCard`. The viewer comes from `ActorProviderInterface`, as for avatars; a visitor who is not signed in sees no card. Never asks for the e-mail address, as the port demands |
+| `TaskBoardTeamMembershipResolverInterface` | `PeopleDirectoryInterface`, field `Teams` | complete | a list of one, as an internal request, because the ids are used for a decision and not shown; `idIfType('team')`. These ids open boards: null means no team, and an exception goes through |
 | `TaskBoardTrashRetentionInterface` | `ValueProviderInterface`, `task_board` / `trash.retention_days` | complete | the tenant as scope; not known → `trash.retention_days` of the configuration; 1 to 3650 is checked by the bundle, as today |
 | `WeekStartResolverInterface` | `ValueProviderInterface`, `task_board` / `gantt.week_start` | part | works per installation or tenant. A preference per person needs the person in the request, so a host application that has one keeps the port |
 
 The rows count one port each, except the access checkers, which are two.
 
 `ActorProviderInterface` maps to no port: TaskBoard passes the signed-in user to every port as an object and never asks for
-it. The pilot uses `ActorMapperInterface` instead. A first test of `ActorProviderInterface` needs another bundle.
+it. The pilot uses `ActorMapperInterface` for that. The adapters for avatars and member cards do need `ActorProviderInterface`, to
+name the viewer.
 
 `TenantProviderInterface` maps to no port either: TaskBoard gets its tenant from the URL.
 
@@ -109,9 +110,9 @@ It stays in the bundle: it is about this bundle's rows. The pilot measures how m
 | `fields` | none for a level without a group; else one choice field `id` with label => scope id. The adapter makes equal labels different |
 | `preselected` | the scope equals `$context->current`, or `personal` when there is no current scope |
 
-`resolve($user, $scopeId, $values)` becomes `resolveScope()` with a `ScopeChoiceRequest` for `ScopeRef($scopeId, $values['id'])`; for a level without a
+`resolve($user, $scopeId, $values)` becomes `ScopeGate::chosenScope()` with a `ScopeChoiceRequest` for `ScopeRef($scopeId, $values['id'])`; for a level without a
 field the id is the one of the only scope of that type. A malformed pair or a nested value is a refusal, not an error 500: use
-`ScopeRef::tryFromKey()` and `ProviderContext::tryFrom()`. No decision (null) is a refusal too. The label and
+`ScopeRef::tryFromKey()` and `ProviderContext::tryFrom()`. The label and
 icon of the `TaskBoardTenant` returned come from `ScopeDirectoryInterface`, or from the list.
 
 Two rules of the present port do not come for free:

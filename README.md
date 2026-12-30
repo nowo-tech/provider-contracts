@@ -120,6 +120,7 @@ final readonly class HostAccess implements AccessDeciderInterface
 | `Scope\SingleTenantProvider` | one tenant for everything, `tenant:default` |
 | `Access\DenyAllAccessDecider` | no to everything. There is no "allow all" |
 | `Access\AccessGate` | what a bundle calls: turns the answers into yes or no, for one subject or a page |
+| `Scope\ScopeGate` | what a bundle calls for a choice of scope: the scope to store, or null for refused |
 | `Feature\FixedFeatureGate` | features on or off from an array |
 | `People\ArrayPeopleDirectory` | a fixed list; empty by default, so pages show ids |
 | `People\People` | what a bundle reads: drops people and fields it did not ask for |

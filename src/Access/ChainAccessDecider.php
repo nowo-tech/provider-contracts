@@ -64,12 +64,13 @@ final readonly class ChainAccessDecider implements BatchAccessDeciderInterface, 
                 : $this->oneByOne($decider, $question, $open);
             $mayGrant = $this->mayGrant($decider, $question);
 
-            // Only the subjects that were asked, and only real booleans: 1 or "yes" is not an answer.
+            // Only the subjects that were asked. Something that is neither true nor null is a careless no, and as final as
+            // a real one.
             foreach (array_keys($open) as $key) {
                 $answer = $given[$key] ?? null;
 
-                if ($answer === true || $answer === false) {
-                    $answers[$key] = $answer && $mayGrant;
+                if ($answer !== null) {
+                    $answers[$key] = $answer === true && $mayGrant;
                     unset($open[$key]);
                 }
             }
@@ -91,6 +92,9 @@ final readonly class ChainAccessDecider implements BatchAccessDeciderInterface, 
         if ($request->related === []) {
             return true;
         }
+
+        // Always without the subject, so one question and a page of them get the same answer.
+        $request = $request->withSubject(null);
 
         return $decider instanceof RelatedAccessDeciderInterface
             && array_diff(array_keys($request->related), $decider->knownRelatedNames($request)) === [];

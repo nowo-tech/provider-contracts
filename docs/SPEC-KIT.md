@@ -209,7 +209,7 @@ git ls-files src | wc -l
 
 The **Total production sources** row in `code-inventory.md` must match this count.
 
-In **ProviderContracts**, the baseline inventory covers **54/54** files — see [`specs/001-baseline/code-inventory.md`](../specs/001-baseline/code-inventory.md).
+In **ProviderContracts**, the baseline inventory covers **55/55** files — see [`specs/001-baseline/code-inventory.md`](../specs/001-baseline/code-inventory.md).
 
 ---
 

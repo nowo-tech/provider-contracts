@@ -9,9 +9,8 @@ use Nowo\ProviderContracts\Internal\RestoresChecked;
 /**
  * The answer of a provider that knows the type of the scope: accepted, with the scope to use, or refused.
  *
- * A bundle reads it with "?->scope", where null is always a refusal:
- *
- *     $scope = $provider->resolveScope($request)?->scope;
+ * Never write "if ($provider->resolveScope($request))": a refusal is an object too, and every object is true. A bundle asks
+ * through {@see ScopeGate}.
  *
  * @author Héctor Franco Aceituno <hectorfranco@nowo.tech>
  * @copyright 2026 Nowo.tech

@@ -23,8 +23,12 @@ final readonly class ProviderContext
 {
     use RestoresChecked;
 
+    /** @var array<string, bool|float|int|string|null> untrusted */
+    public array $parameters;
+
     /**
-     * @param ActorRef|null $actor the signed-in person; null = nobody (anonymous visitor or background job)
+     * @param ActorRef|null $actor the signed-in person; null = nobody is signed in, which gives the least rights, also in
+     *                             a background job
      * @param ScopeRef|null $current the scope of the page, already resolved on the server; null = none
      * @param array<string, bool|float|int|string|null> $parameters untrusted
      *
@@ -33,9 +37,12 @@ final readonly class ProviderContext
     public function __construct(
         public ?ActorRef $actor = null,
         public ?ScopeRef $current = null,
-        public array $parameters = [],
+        array $parameters = [],
     ) {
+        $parameters = Syntax::detached($parameters);
         Syntax::assertParameters($parameters);
+
+        $this->parameters = $parameters;
     }
 
     /**

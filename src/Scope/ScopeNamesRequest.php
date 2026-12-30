@@ -19,15 +19,21 @@ final readonly class ScopeNamesRequest
 {
     use RestoresChecked;
 
+    /** @var list<ScopeRef> */
+    public array $scopes;
+
     /**
      * @param list<ScopeRef> $scopes all the scopes of the page
      *
      * @throws InvalidProviderArgument when the list holds something else
      */
     public function __construct(
-        public array $scopes,
+        array $scopes,
         public ProviderContext $context = new ProviderContext(),
     ) {
+        $scopes = Syntax::detachedList($scopes);
         Syntax::assertInstances($scopes, ScopeRef::class, 'The list of scopes');
+
+        $this->scopes = $scopes;
     }
 }

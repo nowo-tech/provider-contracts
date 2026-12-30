@@ -6,7 +6,9 @@ namespace Nowo\ProviderContracts\Internal;
 
 use Nowo\ProviderContracts\Exception\InvalidProviderArgument;
 
+use function array_values;
 use function is_scalar;
+use function is_string;
 use function preg_match;
 use function strlen;
 
@@ -116,6 +118,56 @@ final class Syntax
 
         if (preg_match('/\A[a-z]/', $name) !== 1) {
             throw InvalidProviderArgument::because($what . ' must start with a lowercase letter.');
+        }
+    }
+
+    /**
+     * A copy whose elements are values. An array can hold PHP references, and then its owner, or a second reference in a
+     * stored payload, could change an element after it was checked.
+     *
+     * @template TKey of array-key
+     * @template TValue
+     *
+     * @param array<TKey, TValue> $items
+     *
+     * @return array<TKey, TValue>
+     */
+    public static function detached(array $items): array
+    {
+        $copy = [];
+
+        foreach ($items as $key => $item) {
+            $copy[$key] = $item;
+        }
+
+        return $copy;
+    }
+
+    /**
+     * The same as a list, whatever the keys were.
+     *
+     * @template TValue
+     *
+     * @param array<TValue> $items
+     *
+     * @return list<TValue>
+     */
+    public static function detachedList(array $items): array
+    {
+        return array_values(self::detached($items));
+    }
+
+    /**
+     * @param array<mixed> $items
+     *
+     * @throws InvalidProviderArgument
+     */
+    public static function assertStrings(array $items, string $what): void
+    {
+        foreach ($items as $item) {
+            if (!is_string($item)) {
+                throw InvalidProviderArgument::because($what . ' holds something else than it should.');
+            }
         }
     }
 

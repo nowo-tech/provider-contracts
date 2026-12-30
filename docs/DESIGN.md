@@ -94,7 +94,8 @@ The cost: a bundle that stores only the id of its tenant must accept one type. T
 - **`resolveScope()` takes the purpose**, because a person may read in one organization and create in another.
 - **It returns a decision with the reference to store.** The provider may answer with the canonical id.
 - **A refusal and "not mine" are different answers.** With one null for both, a chain would ask a second, laxer provider
-  after the first one refused. The bundle does not need the difference: it reads `?->scope`, and null is a refusal.
+  after the first one refused. The bundle does not need the difference and asks through `ScopeGate`, where null is a
+  refusal. The decision itself is an object, and so always true in a condition.
 - **The list is a menu.** `resolveScope()` may accept a scope that is not in it, so a host application with thousands of
   projects does not have to list them.
 - **All parameters are untrusted**, and `ProviderContext::tryFrom()` answers null for what a form should not send. Splitting them into trusted and untrusted ones was rejected: the difference would be
@@ -107,6 +108,7 @@ The cost: a bundle that stores only the id of its tenant must accept one type. T
   case is always true in a condition, so a forgotten `->isGranted()` would open the door. The price is that a refusal has
   no reason. If bundles need one, it will be a new interface that explains a refusal.
 - **Null means "not mine".** It lets several deciders share the work without one of them having to know every action.
+- **A careless answer is a no.** In a batch, `0` or `"no"` is a final no, not "not known": the next decider could be laxer.
 - **The first answer decides.** A list where one yes is enough, or where one no is enough, is a rule of the host
   application: it writes that decider itself.
 - **Some questions are about two things**: this template on this board, this tab of this task. A second optional field
@@ -126,6 +128,10 @@ The cost: a bundle that stores only the id of its tenant must accept one type. T
 ## People
 
 - **Always a list.** Single-person methods in a loop are how a page ends up with one query per row.
+- **No viewer means no rights.** Null is a visitor who is not signed in. "No person will see this answer" is another thing
+  and has its own flag, `internal`. If a directory overlooks the flag, it shows too little, never too much. The same holds
+  for the actor everywhere in this package: null gives the least, also in a background job.
+- **Hidden and not known are different answers**, as in the scope chain: a `Person` without fields, and no `Person`.
 - **The bundle names the fields.** Several bundle ports forbid reading an e-mail address in a directory that shows names.
   `People` also drops a field the bundle did not ask for.
 - **A list of `Person`, not an array by id.** PHP turns the array key `'42'` into the number 42, which then fails in
@@ -157,8 +163,8 @@ The cost: a bundle that stores only the id of its tenant must accept one type. T
 
 ## Exceptions
 
-`InvalidProviderArgument` means that a reference, a name, a list or a parameter is malformed, or that a provider answered
-with the value of another scope. Objects that must not be stored throw PHP's `LogicException` when serialised. Providers may throw anything; nothing here catches it. There is no "provider failed" exception, because a
+`InvalidProviderArgument` means that a reference, a name, a list or a parameter is malformed, or that a value provider
+answered with the value of another scope or with something that is not a `ProvidedValue`. Objects that must not be stored throw PHP's `LogicException` when serialised. Providers may throw anything; nothing here catches it. There is no "provider failed" exception, because a
 wrapper would invite code that catches it and goes on.
 
 ## What was left out

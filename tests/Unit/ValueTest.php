@@ -251,6 +251,44 @@ final class ValueTest extends TestCase
         self::assertCount(1, $calls);
     }
 
+    #[DataProvider('notProvidedValues')]
+    public function testAnAnswerThatIsNotAProvidedValueIsAnError(mixed $answer): void
+    {
+        $careless = new class($answer) implements BatchValueProviderInterface {
+            public function __construct(private readonly mixed $answer)
+            {
+            }
+
+            public function findValue(ValueRequest $request): ?ProvidedValue
+            {
+                return null;
+            }
+
+            public function findValues(BatchValueRequest $request): array
+            {
+                /* @phpstan-ignore return.type (a careless host application) */
+                return ['chat.a' => $this->answer];
+            }
+        };
+
+        try {
+            (new ChainValueProvider($careless, new ArrayValueProvider(['chat.a' => 1])))->findValues(new BatchValueRequest('chat', ['a']));
+            self::fail('It must be refused.');
+        } catch (InvalidProviderArgument $e) {
+            self::assertStringNotContainsString(self::SECRET, $e->getMessage() . $e->getTraceAsString());
+        }
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function notProvidedValues(): iterable
+    {
+        yield 'zero' => [0];
+        yield 'false' => [false];
+        yield 'plain value' => [self::SECRET];
+    }
+
     private function scoped(string $scope): ValueProviderInterface
     {
         return new class($scope) implements ValueProviderInterface {

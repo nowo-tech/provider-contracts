@@ -16,14 +16,15 @@ First version, planned as 0.1.0. Every 0.x release only adds; a breaking change 
 - **Scope and tenant.** `ScopeProviderInterface` (which scopes a person may choose, and the check of a choice),
   `ScopeDirectoryInterface` (names of stored scopes), `TenantProviderInterface`, one request class for
   each method, `ScopeDecision` (accepted or refused; null is "not mine"), `ScopeRef`, `Scope`,
-  `PersonalScopeProvider`, `SingleTenantProvider`, `ChainScopeProvider`.
+  `PersonalScopeProvider`, `SingleTenantProvider`, `ChainScopeProvider`, `ScopeGate`.
 - **Access.** `AccessDeciderInterface`, `BatchAccessDeciderInterface`, `RelatedAccessDeciderInterface`,
   `AccessRequest` with related subjects, `BatchAccessRequest`, `SubjectRef`, `AccessGate`,
   `ChainAccessDecider`, `DenyAllAccessDecider`. Access is denied when nobody
   answers, and when a decider does not know a related subject.
 - **Features.** `FeatureGateInterface`, `BatchFeatureGateInterface`, `FeatureRequest`, `BatchFeatureRequest`,
   `FixedFeatureGate`, `ChainFeatureGate`.
-- **People.** `PeopleDirectoryInterface` (always a whole page at once), `PeopleRequest`, `PersonField`, `Person`,
+- **People.** `PeopleDirectoryInterface` (always a whole page at once), `PeopleRequest` (without a
+  viewer the least is shown; `internal` when no person sees the answer), `PersonField`, `Person`,
   `People`, `ArrayPeopleDirectory`, `ChainPeopleDirectory`.
 - **Values.** `ValueProviderInterface`, `BatchValueProviderInterface`, `ValueRequest`, `BatchValueRequest`,
   `ProvidedValue` (never shown in dumps, traces or serialised data),

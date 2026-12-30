@@ -106,6 +106,8 @@ final class HostProvidersTest extends TestCase
 
         self::assertNull($this->host->resolveScope(new ScopeChoiceRequest(self::PURPOSE, new ScopeRef('project', '1'), $context)));
 
+        self::assertNull($this->host->resolveScope(new ScopeChoiceRequest('other.purpose', new ScopeRef('organization', '10'), $context)));
+
         $names = $this->host->describeScopes(new ScopeNamesRequest([new ScopeRef('organization', '20'), new ScopeRef('organization', '99'), new ScopeRef('personal', '1')], $context));
         self::assertSame(['organization:20'], $this->keys($names));
         self::assertSame([], $this->host->describeScopes(new ScopeNamesRequest([new ScopeRef('organization', '20')])));
@@ -132,6 +134,9 @@ final class HostProvidersTest extends TestCase
         self::assertTrue($gate->isGranted($use('board', '7')));
         self::assertFalse($gate->isGranted($use('board', '8')));
         self::assertFalse($gate->isGranted($use('target', '7')));
+        self::assertFalse($gate->isGranted(new AccessRequest('task_board.template.use', $ana, $acme, new SubjectRef('template', '5'))));
+        self::assertFalse($gate->isGranted(new AccessRequest('task_board.template.use', $ana, $acme, null, ['board' => new SubjectRef('task', '7')])));
+        self::assertFalse($gate->isGranted(new AccessRequest('task_board.board.edit', $ana, $acme, null, ['board' => new SubjectRef('board', '7')])));
 
         $boards = [new SubjectRef('board', '7'), new SubjectRef('board', '8')];
         self::assertCount(2, $gate->grantedAmong(new AccessRequest('task_board.board.view', $ana, $bolt), $boards));
@@ -146,13 +151,21 @@ final class HostProvidersTest extends TestCase
         self::assertNull($this->host->decideFeature(new FeatureRequest('dns')));
 
         $actors = [new ActorRef('1'), new ActorRef('2'), new ActorRef('4'), new ActorRef('99')];
-        $people = People::ask($this->host, new PeopleRequest($actors));
+        $people = People::ask($this->host, new PeopleRequest($actors, internal: true));
         self::assertSame(['Ana', 'Bob', 'Zoe', null], array_map(static fn (ActorRef $actor): ?string => $people->of($actor)?->name, $actors));
         self::assertNull($people->of($actors[0])?->email);
-        self::assertSame('ana@example.org', People::ask($this->host, new PeopleRequest($actors, [PersonField::Email]))->of($actors[0])?->email);
-        // Bob shares an organization with Ana; Zoe does not.
-        $seen = People::ask($this->host, new PeopleRequest($actors, viewer: new ActorRef('1')));
-        self::assertSame(['Ana', 'Bob', null, null], array_map(static fn (ActorRef $actor): ?string => $seen->of($actor)?->name, $actors));
+        self::assertSame('ana@example.org', People::ask($this->host, new PeopleRequest($actors, [PersonField::Email], internal: true))->of($actors[0])?->email);
+        // Bob shares an organization with Ana; Zoe is a stranger to both; nobody else gets anything.
+        $everything = [PersonField::Name, PersonField::Email];
+        foreach (['1' => ['Ana', 'Bob', null, null], '4' => [null, null, 'Zoe', null], '' => [null, null, null, null]] as $viewer => $names) {
+            $request = new PeopleRequest($actors, $everything, viewer: ActorRef::tryFrom((string) $viewer));
+            $seen    = People::ask($this->host, $request);
+            self::assertSame($names, array_map(static fn (ActorRef $actor): ?string => $seen->of($actor)?->name, $actors));
+            self::assertSame($names, array_map(static fn (ActorRef $actor): ?string => ['ana@example.org' => 'Ana', 'bob@example.org' => 'Bob', 'zoe@example.org' => 'Zoe'][$seen->of($actor)->email ?? ''] ?? null, $actors));
+
+            // Hidden is an answer: a later directory cannot show them. Only the unknown person stays open.
+            self::assertSame(['99'], array_map(static fn (ActorRef $actor): string => $actor->id, $seen->missing));
+        }
         self::assertSame([], $this->host->describePeople(new PeopleRequest([])));
 
         $own = $this->host->findValue(new ValueRequest('task_board', 'trash.days', new ScopeRef('organization', '10')));

@@ -14,6 +14,7 @@ use Nowo\ProviderContracts\Scope\PersonalScopeProvider;
 use Nowo\ProviderContracts\Scope\Scope;
 use Nowo\ProviderContracts\Scope\ScopeChoiceRequest;
 use Nowo\ProviderContracts\Scope\ScopeDecision;
+use Nowo\ProviderContracts\Scope\ScopeGate;
 use Nowo\ProviderContracts\Scope\ScopeListRequest;
 use Nowo\ProviderContracts\Scope\ScopeProviderInterface;
 use Nowo\ProviderContracts\Scope\ScopeRef;
@@ -221,5 +222,17 @@ final class ScopeTest extends TestCase
     {
         self::assertNotNull($decision);
         self::assertNull($decision->scope);
+    }
+
+    public function testTheGateGivesTheScopeOrNull(): void
+    {
+        $gate = new ScopeGate(new PersonalScopeProvider('Mine'), new PersonalScopeProvider('Team', 'team'));
+        $ask  = static fn (string $key): ?string => $gate->chosenScope(new ScopeChoiceRequest('any.purpose', ScopeRef::fromKey($key), new ProviderContext(new ActorRef('7'))))?->key();
+
+        self::assertSame('personal:7', $ask('personal:7'));
+        self::assertSame('team:7', $ask('team:7'));
+        self::assertNull($ask('personal:8'));
+        self::assertNull($ask('project:7'));
+        self::assertNull((new ScopeGate())->chosenScope(new ScopeChoiceRequest(self::PURPOSE, new ScopeRef('personal', '7'))));
     }
 }

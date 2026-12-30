@@ -44,13 +44,17 @@ Report privately to <hectorfranco@nowo.tech>. Do not open a public issue for an 
 - **Refuse disabled accounts in `actingActor()` and in the decider.** `actorOf()` answers for everybody, active or not, and
   gives no right.
 - Write `declare(strict_types=1)` in the file of every provider.
+- **Without a viewer, show people only what everybody may see.** Null is a visitor who is not signed in. Only `internal`
+  means that no person will see the answer.
+- Hide a person with `new Person($actor)`. Leaving them out lets the next directory show them.
 - Refuse with `ScopeDecision::refuse()` what is of your type. Null means "not mine", and another provider may accept it.
 - List in `knownRelatedNames()` only what `decideAccess()` really checks.
 - Keep nothing between calls. In worker mode the next call is another person.
 - Never put a value in the message of an exception.
 - Compare ids exactly in the database too (binary collation, or `===` on the row).
 
-A bundle must also: pass the scope that is stored with a subject and not the one in the URL; keep its own access checks;
+A bundle must also: use `ScopeGate` and `AccessGate`, not the raw answers; set `internal` only when no person sees the
+answer; pass the scope that is stored with a subject and not the one in the URL; keep its own access checks;
 escape names and labels; check an avatar URL; validate each configuration value.
 
 ## What it cannot protect
@@ -58,8 +62,10 @@ escape names and labels; check an avatar URL; validate each configuration value.
 - **A decider without `strict_types`.** PHP turns its `"no"` or `1` into `true` before this package sees it.
 - A bundle that calls a decider directly and not through `AccessGate` or `ChainAccessDecider` loses the check of related
   subjects.
-- Tools that read private properties, such as the `PropertyNormalizer` of the Symfony Serializer (not active by default)
-  or `get_mangled_object_vars()` on PHP's own `SensitiveParameterValue`, can show a value.
+- **Some serialisers print the value**, for example those that read private properties by default, and so does
+  `get_mangled_object_vars()` on PHP's own `SensitiveParameterValue`. Do not give a `ProvidedValue` to a serialiser.
+- PHP's old `C:` payload format can create an object without running any check. It is empty, and using it is an error. Still,
+  never call `unserialize()` on data from outside.
 - `ProvidedValue::reveal()` returns the plain value. After that call it is an ordinary variable.
 - `Person::$email` and names are personal data and appear in a dump of the object.
 - PHP itself turns the number 0 into the string `'0'` in files without `strict_types`. Pass ids as strings.

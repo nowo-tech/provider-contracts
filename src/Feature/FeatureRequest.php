@@ -23,7 +23,8 @@ final readonly class FeatureRequest
     /**
      * @param string $feature a constant of the bundle, such as "crm" or "task_board.client_api"
      * @param ScopeRef|null $scope null = the whole installation
-     * @param ActorRef|null $actor null = nobody in particular; a background job asks this way
+     * @param ActorRef|null $actor null = no person is known, so the answer is for the scope alone: a public page, a
+     *                             background job
      *
      * @throws InvalidProviderArgument when the feature name is malformed
      */

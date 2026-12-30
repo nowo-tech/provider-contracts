@@ -24,12 +24,29 @@ declare(strict_types=1);
 
 namespace App\Provider;
 
+/**
+ * The host application's own user class.
+ */
+final readonly class User
+{
+    public function __construct(public string $id, public bool $active = true)
+    {
+    }
+}
+```
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace App\Provider;
+
 use Closure;
 use Nowo\ProviderContracts\Access\AccessRequest;
 use Nowo\ProviderContracts\Access\BatchAccessDeciderInterface;
 use Nowo\ProviderContracts\Access\BatchAccessRequest;
 use Nowo\ProviderContracts\Access\RelatedAccessDeciderInterface;
-use Nowo\ProviderContracts\Access\SubjectRef;
 use Nowo\ProviderContracts\Actor\ActorMapperInterface;
 use Nowo\ProviderContracts\Actor\ActorMappingRequest;
 use Nowo\ProviderContracts\Actor\ActorProviderInterface;
@@ -66,6 +83,7 @@ use function in_array;
  */
 final readonly class HostProviders implements ActorMapperInterface, ActorProviderInterface, BatchAccessDeciderInterface, FeatureGateInterface, PeopleDirectoryInterface, RelatedAccessDeciderInterface, ScopeDirectoryInterface, ScopeProviderInterface, TenantProviderInterface, ValueProviderInterface
 {
+    private const CREATE_BOARD = 'task_board.create_board';
     private const PERSONAL     = 'personal';
     private const ORGANIZATION = 'organization';
 
@@ -102,7 +120,7 @@ final readonly class HostProviders implements ActorMapperInterface, ActorProvide
     {
         $actor = $request->context->actor;
 
-        if (!$actor instanceof ActorRef || $request->purpose !== 'task_board.create_board') {
+        if (!$actor instanceof ActorRef || $request->purpose !== self::CREATE_BOARD) {
             return [];
         }
 
@@ -117,8 +135,9 @@ final readonly class HostProviders implements ActorMapperInterface, ActorProvide
 
     public function resolveScope(ScopeChoiceRequest $request): ?ScopeDecision
     {
-        if (!in_array($request->requested->type, [self::PERSONAL, self::ORGANIZATION], true)) {
-            return null; // not a type this class knows: the next provider may know it
+        // A purpose or a type this class does not know: the next provider may know it.
+        if ($request->purpose !== self::CREATE_BOARD || !in_array($request->requested->type, [self::PERSONAL, self::ORGANIZATION], true)) {
+            return null;
         }
 
         // The choice comes from the browser: look it up again among what this person may use now.
@@ -177,11 +196,13 @@ final readonly class HostProviders implements ActorMapperInterface, ActorProvide
             return false;
         }
 
-        // "Use this template on this board": the board must belong to the same scope.
-        $board = $request->related['board'] ?? null;
+        // "Use this template on this board": there must be a board, and it must belong to the same scope.
+        if ($request->action === 'task_board.template.use') {
+            $board = ($request->related['board'] ?? null)?->idIfType('board');
 
-        if ($board instanceof SubjectRef && $this->column('SELECT scope FROM board WHERE id = ?', [$board->id]) !== $request->scope->key()) {
-            return false;
+            if ($board === null || $this->column('SELECT scope FROM board WHERE id = ?', [$board]) !== $request->scope->key()) {
+                return false;
+            }
         }
 
         if ($request->scope->type === self::PERSONAL) {
@@ -195,7 +216,11 @@ final readonly class HostProviders implements ActorMapperInterface, ActorProvide
 
     public function knownRelatedNames(AccessRequest $request): array
     {
-        return ['board']; // what decideAccess() looks at; with any other name its yes counts as no
+        // What decideAccess() looks at, by action. With any other name its yes counts as no.
+        return match ($request->action) {
+            'task_board.template.use' => ['board'],
+            default                   => [],
+        };
     }
 
     public function decideAccessToMany(BatchAccessRequest $request): array
@@ -241,21 +266,23 @@ final readonly class HostProviders implements ActorMapperInterface, ActorProvide
             $ids[] = $actor->id;
         }
 
+        // Who may see whom? People see themselves and the people of their own organizations. Nobody signed in sees nobody.
+        [$visible, $viewer] = match (true) {
+            $request->internal                   => ["'yes'", []],
+            $request->viewer instanceof ActorRef => ["CASE WHEN p.id = ? OR EXISTS (SELECT 1 FROM member a JOIN member b ON b.organization_id = a.organization_id WHERE a.person_id = p.id AND b.person_id = ?) THEN 'yes' ELSE 'no' END", [$request->viewer->id, $request->viewer->id]],
+            default                              => ["'no'", []],
+        };
+
         // The e-mail address is read only when a bundle asks for it.
-        $email = $request->wants(PersonField::Email) ? 'email' : 'NULL AS email';
-        $sql   = 'SELECT id, name, avatar, ' . $email . ' FROM person p WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
-
-        // A viewer sees themselves and the people of their own organizations. Without a viewer nobody is looking.
-        if ($request->viewer instanceof ActorRef) {
-            $sql .= ' AND (p.id = ? OR EXISTS (SELECT 1 FROM member a JOIN member b ON b.organization_id = a.organization_id WHERE a.person_id = p.id AND b.person_id = ?))';
-            $ids[] = $request->viewer->id;
-            $ids[] = $request->viewer->id;
-        }
-
+        $email  = $request->wants(PersonField::Email) ? 'email' : 'NULL AS email';
+        $marks  = implode(',', array_fill(0, count($ids), '?'));
         $people = [];
 
-        foreach ($this->rows($sql, $ids) as $row) {
-            $people[] = new Person(new ActorRef((string) $row['id']), $row['name'], $row['avatar'], email: $row['email']);
+        foreach ($this->rows('SELECT id, name, avatar, ' . $email . ', ' . $visible . ' AS visible FROM person p WHERE id IN (' . $marks . ')', [...$viewer, ...$ids]) as $row) {
+            $actor = new ActorRef((string) $row['id']);
+
+            // Hidden: a person without fields. Leaving them out would let the next directory show them.
+            $people[] = $row['visible'] === 'yes' ? new Person($actor, $row['name'], $row['avatar'], email: $row['email']) : new Person($actor);
         }
 
         return $people;
@@ -339,288 +366,6 @@ final readonly class HostProviders implements ActorMapperInterface, ActorProvide
 }
 ```
 
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace App\Provider;
-
-use Closure;
-use Nowo\ProviderContracts\Access\AccessRequest;
-use Nowo\ProviderContracts\Access\BatchAccessDeciderInterface;
-use Nowo\ProviderContracts\Actor\ActorMapperInterface;
-use Nowo\ProviderContracts\Actor\ActorProviderInterface;
-use Nowo\ProviderContracts\Actor\ActorRef;
-use Nowo\ProviderContracts\Feature\FeatureGateInterface;
-use Nowo\ProviderContracts\Feature\FeatureRequest;
-use Nowo\ProviderContracts\People\PeopleDirectoryInterface;
-use Nowo\ProviderContracts\People\PeopleRequest;
-use Nowo\ProviderContracts\People\Person;
-use Nowo\ProviderContracts\People\PersonField;
-use Nowo\ProviderContracts\ProviderContext;
-use Nowo\ProviderContracts\Scope\Scope;
-use Nowo\ProviderContracts\Scope\ScopeDirectoryInterface;
-use Nowo\ProviderContracts\Scope\ScopeProviderInterface;
-use Nowo\ProviderContracts\Scope\ScopeRef;
-use Nowo\ProviderContracts\Scope\TenantProviderInterface;
-use Nowo\ProviderContracts\Value\ProvidedValue;
-use Nowo\ProviderContracts\Value\ValueProviderInterface;
-use Nowo\ProviderContracts\Value\ValueRequest;
-use PDO;
-
-use function array_fill;
-use function count;
-use function implode;
-use function in_array;
-
-/**
- * Everything the bundles ask this host application, in one class. It keeps no data between calls.
- */
-final readonly class HostProviders implements ActorMapperInterface, ActorProviderInterface, BatchAccessDeciderInterface, FeatureGateInterface, PeopleDirectoryInterface, ScopeDirectoryInterface, ScopeProviderInterface, TenantProviderInterface, ValueProviderInterface
-{
-    private const PERSONAL     = 'personal';
-    private const ORGANIZATION = 'organization';
-
-    /**
-     * @param Closure(): ?User $signedIn reads the session on every call
-     * @param Closure(): ?string $organizationOfPage the organization id in the URL, or null
-     */
-    public function __construct(
-        private PDO $db,
-        private Closure $signedIn,
-        private Closure $organizationOfPage,
-    ) {
-    }
-
-    // Who is acting?
-
-    public function actingActor(): ?ActorRef
-    {
-        $user = ($this->signedIn)();
-
-        return $user instanceof User ? $this->actorOf($user) : null;
-    }
-
-    public function actorOf(object $user): ?ActorRef
-    {
-        return $user instanceof User && $user->active ? new ActorRef($user->id) : null;
-    }
-
-    // Which scopes may this person choose, and what are they called?
-
-    public function availableScopes(ProviderContext $context, string $purpose): array
-    {
-        if (!$context->actor instanceof ActorRef || $purpose !== 'task_board.create_board') {
-            return [];
-        }
-
-        $scopes = [new Scope(new ScopeRef(self::PERSONAL, $context->actor->id), 'Personal', icon: 'user')];
-
-        foreach ($this->organizationsWhereEditor($context->actor) as $id => $name) {
-            $scopes[] = new Scope(new ScopeRef(self::ORGANIZATION, (string) $id), $name, 'Organization', 'building');
-        }
-
-        return $scopes;
-    }
-
-    public function resolveScope(ProviderContext $context, string $purpose, ScopeRef $requested): ?ScopeRef
-    {
-        // The choice comes from the browser: look it up again among what this person may use now.
-        foreach ($this->availableScopes($context, $purpose) as $scope) {
-            if ($scope->ref->equals($requested)) {
-                return $scope->ref;
-            }
-        }
-
-        return null;
-    }
-
-    public function describeScopes(ProviderContext $context, array $scopes): array
-    {
-        $names  = $context->actor instanceof ActorRef ? $this->organizationsOf($context->actor) : [];
-        $result = [];
-
-        foreach ($scopes as $scope) {
-            $name = $names[$scope->idIfType(self::ORGANIZATION) ?? ''] ?? null;
-
-            if ($name !== null) {
-                $result[] = new Scope($scope, $name, 'Organization', 'building');
-            }
-        }
-
-        return $result;
-    }
-
-    // Which tenant is this page about?
-
-    public function tenantScopeFor(string $purpose): ?ScopeRef
-    {
-        $id = ($this->organizationOfPage)();
-
-        return $id === null ? null : ScopeRef::tryFromKey(self::ORGANIZATION . ':' . $id);
-    }
-
-    // May this person do it?
-
-    public function decideAccess(AccessRequest $request): ?bool
-    {
-        $roles = match ($request->action) {
-            'task_board.board.view' => ['reader', 'editor'],
-            'task_board.board.create',
-            'task_board.board.edit' => ['editor'],
-            default                 => null, // not an action this class knows
-        };
-
-        if ($roles === null) {
-            return null;
-        }
-
-        if (!$request->actor instanceof ActorRef || !$request->scope instanceof ScopeRef) {
-            return false;
-        }
-
-        if ($request->scope->type === self::PERSONAL) {
-            return $request->scope->id === $request->actor->id;
-        }
-
-        $organization = $request->scope->idIfType(self::ORGANIZATION);
-
-        return $organization !== null && in_array($this->roleIn($organization, $request->actor), $roles, true);
-    }
-
-    public function decideAccessToMany(AccessRequest $request, array $subjects): array
-    {
-        // Here every board of a scope has the same answer, so one decision serves the whole page.
-        $answer = $this->decideAccess($request);
-
-        if ($answer === null) {
-            return [];
-        }
-
-        $answers = [];
-
-        foreach ($subjects as $subject) {
-            $answers[$subject->key()] = $answer;
-        }
-
-        return $answers;
-    }
-
-    // Is the feature on?
-
-    public function decideFeature(FeatureRequest $request): ?bool
-    {
-        $organization = $request->scope?->idIfType(self::ORGANIZATION);
-
-        if ($request->feature !== 'crm') {
-            return null;
-        }
-
-        return $organization !== null
-            && $this->column('SELECT plan FROM organization WHERE id = ?', [$organization]) === 'business';
-    }
-
-    // Who are these people?
-
-    public function describePeople(PeopleRequest $request): array
-    {
-        if ($request->actors === []) {
-            return [];
-        }
-
-        $ids = [];
-
-        foreach ($request->actors as $actor) {
-            $ids[] = $actor->id;
-        }
-
-        // The e-mail address is read only when a bundle asks for it.
-        $email = $request->wants(PersonField::Email) ? 'email' : 'NULL AS email';
-        $rows  = $this->rows('SELECT id, name, avatar, ' . $email . ' FROM person WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids);
-
-        $people = [];
-
-        foreach ($rows as $row) {
-            $people[] = new Person(new ActorRef((string) $row['id']), $row['name'], $row['avatar'], email: $row['email']);
-        }
-
-        return $people;
-    }
-
-    // What is the value of this setting?
-
-    public function findValue(ValueRequest $request): ?ProvidedValue
-    {
-        // The scope's own value first, then the installation's.
-        foreach ($request->scope instanceof ScopeRef ? [$request->scope, null] : [null] as $scope) {
-            $rows = $this->rows('SELECT value FROM setting WHERE name = ? AND scope = ?', [$request->name(), $scope?->key() ?? '']);
-
-            if ($rows !== []) {
-                return new ProvidedValue($rows[0]['value'], $scope);
-            }
-        }
-
-        return null; // not known here: the bundle's own configuration answers
-    }
-
-    /**
-     * @return array<string> organization name by id
-     */
-    private function organizationsOf(ActorRef $actor, string $extra = ''): array
-    {
-        $names = [];
-
-        foreach ($this->rows('SELECT o.id, o.name FROM organization o JOIN member m ON m.organization_id = o.id WHERE m.person_id = ?' . $extra . ' ORDER BY o.name', [$actor->id]) as $row) {
-            $names[(string) $row['id']] = (string) $row['name'];
-        }
-
-        return $names;
-    }
-
-    /**
-     * @return array<string> organization name by id
-     */
-    private function organizationsWhereEditor(ActorRef $actor): array
-    {
-        return $this->organizationsOf($actor, " AND m.role = 'editor'");
-    }
-
-    private function roleIn(string $organization, ActorRef $actor): ?string
-    {
-        return $this->column('SELECT role FROM member WHERE organization_id = ? AND person_id = ?', [$organization, $actor->id]);
-    }
-
-    /**
-     * @param list<string> $values
-     */
-    private function column(string $sql, array $values): ?string
-    {
-        foreach ($this->rows($sql, $values)[0] ?? [] as $value) {
-            return $value;
-        }
-
-        return null;
-    }
-
-    /**
-     * @param list<string> $values
-     *
-     * @return list<array<string, string|null>>
-     */
-    private function rows(string $sql, array $values): array
-    {
-        $statement = $this->db->prepare($sql);
-        $statement->execute($values);
-
-        /** @var list<array<string, string|null>> $rows */
-        $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
-
-        return $rows;
-    }
-}
-```
-
 Things to notice:
 
 - **`declare(strict_types=1)` is not decoration.** Without it, PHP turns a returned `"no"` or `1` into `true` in a method
@@ -628,12 +373,16 @@ Things to notice:
 - **`actorOf()` answers for everybody, `actingActor()` only for an active account.** A person who left still has a name on
   old tasks. Refusing a disabled account is your duty in two places: `actingActor()` and `decideAccess()`.
 - `resolveScope()` looks the choice up again. An organization the person only reads and one that does not exist get the
-  same answer, a refusal. Null is only for a type of scope this class does not know.
+  same answer, a refusal. Null is only for a purpose or a type of scope this class does not know.
 - `decideAccess()` returns null for an action it does not know. It returns false for an action it knows and refuses.
-- `knownRelatedNames()` lists what `decideAccess()` looks at besides the subject. If a bundle later sends another name,
-  the answer is no until you handle it.
+- `knownRelatedNames()` lists, for each action, what `decideAccess()` looks at besides the subject. If a bundle later sends
+  another name, the answer is no until you handle it. Answer by the action only: the subject is always null there.
+- To use a template, `decideAccess()` insists on a board. A question without it is refused, not guessed.
 - `describePeople()` reads the e-mail column only when a bundle asks for it, and shows a viewer only the people of their
-  own organizations.
+  own organizations. **Without a viewer nobody is signed in, and everybody is hidden.** Only an internal request, whose
+  answer no person sees, gets everything.
+- It hides somebody with `new Person($actor)`, without fields. Leaving the person out means "not known", and a chain would
+  ask the next directory, which might show them.
 - `findValue()` says whether the value belongs to the scope or to the installation.
 - There is no property that changes. The session and the URL are read on every call.
 - Ids are compared in the database too. With MySQL or MariaDB use a binary collation for the id columns, or compare the
@@ -686,7 +435,10 @@ $scopes = new ChainScopeProvider(new PersonalScopeProvider('Personal'), $organiz
 - **Values:** the first provider that knows the setting answers, also when its value is null or belongs to the whole
   installation. An early installation value therefore hides a later value of the scope: put the providers that know
   scopes first. A value of another scope is an error.
-- **People:** the next directory is asked only for the people still missing.
+- **People:** the next directory is asked only for the people still missing. A `Person` without fields is an answer: it
+  hides that person from the rest of the chain.
+- **Batch answers:** put false for each refused subject or feature that is off. A missing key means "not known", and the
+  next one is asked. Anything else than true or null counts as a final no.
 
 There is no chain for the actor or the tenant: two sources that disagree about who is signed in would be a mistake to
 fix, not to hide.
@@ -725,7 +477,7 @@ $context   = ProviderContext::tryFrom($actor, $currentScope, $submittedFields); 
 $requested = ScopeRef::tryFromKey($submitted);                                  // null: not even a scope
 $scope     = $context === null || $requested === null
     ? null
-    : $provider->resolveScope(new ScopeChoiceRequest(self::PURPOSE, $requested, $context))?->scope;
+    : (new ScopeGate($provider))->chosenScope(new ScopeChoiceRequest(self::PURPOSE, $requested, $context));
 
 if ($scope === null) {
     // refused
@@ -733,14 +485,27 @@ if ($scope === null) {
 // store $scope, never $requested
 ```
 
+Use `ScopeGate`, not the provider: a refusal of the provider is an object, so `if ($provider->resolveScope(…))` would
+accept it.
+
 `new ProviderContext()` throws for a nested form value, so use `tryFrom()` for input.
 
-**People.** Name the fields, always give the viewer when a person will see the answer, and read the answer through `People`:
+**People.** Name the fields, give the signed-in person as viewer, and read the answer through `People`:
 
 ```php
 $people = People::ask($directory, new PeopleRequest($actors, [PersonField::Name, PersonField::Avatar], $scope, $viewer));
 $name   = $people->of($actor)?->name ?? $actor->id;
 ```
+
+`$viewer` is null for a visitor who is not signed in, and the directory then gives the least. For a job that needs the
+data itself, such as the address to send a mail to, say so:
+
+```php
+$people = People::ask($directory, new PeopleRequest($recipients, [PersonField::Email], internal: true));
+```
+
+An internal answer must never reach a page or a text for somebody else. For the names inside a mail, its reader is the
+viewer. An internal request with a viewer is refused.
 
 **A setting.** Your configuration is the last provider, and you check the result:
 

@@ -15,7 +15,8 @@ namespace Nowo\ProviderContracts\Access;
 interface BatchAccessDeciderInterface extends AccessDeciderInterface
 {
     /**
-     * @return array<string, bool> by {@see SubjectRef::key()}; a missing key means "not known", as null does
+     * @return array<string, bool> by {@see SubjectRef::key()}. Put false for each refused subject; do not leave it out: a
+     *                             missing key means "not known", and the next decider is asked. Anything else than true is a no
      */
     public function decideAccessToMany(BatchAccessRequest $request): array;
 }

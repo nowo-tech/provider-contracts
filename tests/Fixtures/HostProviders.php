@@ -9,7 +9,6 @@ use Nowo\ProviderContracts\Access\AccessRequest;
 use Nowo\ProviderContracts\Access\BatchAccessDeciderInterface;
 use Nowo\ProviderContracts\Access\BatchAccessRequest;
 use Nowo\ProviderContracts\Access\RelatedAccessDeciderInterface;
-use Nowo\ProviderContracts\Access\SubjectRef;
 use Nowo\ProviderContracts\Actor\ActorMapperInterface;
 use Nowo\ProviderContracts\Actor\ActorMappingRequest;
 use Nowo\ProviderContracts\Actor\ActorProviderInterface;
@@ -46,6 +45,7 @@ use function in_array;
  */
 final readonly class HostProviders implements ActorMapperInterface, ActorProviderInterface, BatchAccessDeciderInterface, FeatureGateInterface, PeopleDirectoryInterface, RelatedAccessDeciderInterface, ScopeDirectoryInterface, ScopeProviderInterface, TenantProviderInterface, ValueProviderInterface
 {
+    private const CREATE_BOARD = 'task_board.create_board';
     private const PERSONAL     = 'personal';
     private const ORGANIZATION = 'organization';
 
@@ -82,7 +82,7 @@ final readonly class HostProviders implements ActorMapperInterface, ActorProvide
     {
         $actor = $request->context->actor;
 
-        if (!$actor instanceof ActorRef || $request->purpose !== 'task_board.create_board') {
+        if (!$actor instanceof ActorRef || $request->purpose !== self::CREATE_BOARD) {
             return [];
         }
 
@@ -97,8 +97,9 @@ final readonly class HostProviders implements ActorMapperInterface, ActorProvide
 
     public function resolveScope(ScopeChoiceRequest $request): ?ScopeDecision
     {
-        if (!in_array($request->requested->type, [self::PERSONAL, self::ORGANIZATION], true)) {
-            return null; // not a type this class knows: the next provider may know it
+        // A purpose or a type this class does not know: the next provider may know it.
+        if ($request->purpose !== self::CREATE_BOARD || !in_array($request->requested->type, [self::PERSONAL, self::ORGANIZATION], true)) {
+            return null;
         }
 
         // The choice comes from the browser: look it up again among what this person may use now.
@@ -157,11 +158,13 @@ final readonly class HostProviders implements ActorMapperInterface, ActorProvide
             return false;
         }
 
-        // "Use this template on this board": the board must belong to the same scope.
-        $board = $request->related['board'] ?? null;
+        // "Use this template on this board": there must be a board, and it must belong to the same scope.
+        if ($request->action === 'task_board.template.use') {
+            $board = ($request->related['board'] ?? null)?->idIfType('board');
 
-        if ($board instanceof SubjectRef && $this->column('SELECT scope FROM board WHERE id = ?', [$board->id]) !== $request->scope->key()) {
-            return false;
+            if ($board === null || $this->column('SELECT scope FROM board WHERE id = ?', [$board]) !== $request->scope->key()) {
+                return false;
+            }
         }
 
         if ($request->scope->type === self::PERSONAL) {
@@ -175,7 +178,11 @@ final readonly class HostProviders implements ActorMapperInterface, ActorProvide
 
     public function knownRelatedNames(AccessRequest $request): array
     {
-        return ['board']; // what decideAccess() looks at; with any other name its yes counts as no
+        // What decideAccess() looks at, by action. With any other name its yes counts as no.
+        return match ($request->action) {
+            'task_board.template.use' => ['board'],
+            default                   => [],
+        };
     }
 
     public function decideAccessToMany(BatchAccessRequest $request): array
@@ -221,21 +228,23 @@ final readonly class HostProviders implements ActorMapperInterface, ActorProvide
             $ids[] = $actor->id;
         }
 
+        // Who may see whom? People see themselves and the people of their own organizations. Nobody signed in sees nobody.
+        [$visible, $viewer] = match (true) {
+            $request->internal                   => ["'yes'", []],
+            $request->viewer instanceof ActorRef => ["CASE WHEN p.id = ? OR EXISTS (SELECT 1 FROM member a JOIN member b ON b.organization_id = a.organization_id WHERE a.person_id = p.id AND b.person_id = ?) THEN 'yes' ELSE 'no' END", [$request->viewer->id, $request->viewer->id]],
+            default                              => ["'no'", []],
+        };
+
         // The e-mail address is read only when a bundle asks for it.
-        $email = $request->wants(PersonField::Email) ? 'email' : 'NULL AS email';
-        $sql   = 'SELECT id, name, avatar, ' . $email . ' FROM person p WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
-
-        // A viewer sees themselves and the people of their own organizations. Without a viewer nobody is looking.
-        if ($request->viewer instanceof ActorRef) {
-            $sql .= ' AND (p.id = ? OR EXISTS (SELECT 1 FROM member a JOIN member b ON b.organization_id = a.organization_id WHERE a.person_id = p.id AND b.person_id = ?))';
-            $ids[] = $request->viewer->id;
-            $ids[] = $request->viewer->id;
-        }
-
+        $email  = $request->wants(PersonField::Email) ? 'email' : 'NULL AS email';
+        $marks  = implode(',', array_fill(0, count($ids), '?'));
         $people = [];
 
-        foreach ($this->rows($sql, $ids) as $row) {
-            $people[] = new Person(new ActorRef((string) $row['id']), $row['name'], $row['avatar'], email: $row['email']);
+        foreach ($this->rows('SELECT id, name, avatar, ' . $email . ', ' . $visible . ' AS visible FROM person p WHERE id IN (' . $marks . ')', [...$viewer, ...$ids]) as $row) {
+            $actor = new ActorRef((string) $row['id']);
+
+            // Hidden: a person without fields. Leaving them out would let the next directory show them.
+            $people[] = $row['visible'] === 'yes' ? new Person($actor, $row['name'], $row['avatar'], email: $row['email']) : new Person($actor);
         }
 
         return $people;

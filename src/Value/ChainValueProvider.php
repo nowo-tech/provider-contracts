@@ -6,6 +6,7 @@ namespace Nowo\ProviderContracts\Value;
 
 use Nowo\ProviderContracts\Exception\InvalidProviderArgument;
 use Nowo\ProviderContracts\Scope\ScopeRef;
+use SensitiveParameter;
 
 /**
  * Several providers as one: the first that knows the setting answers, also when its value is null or belongs to the whole
@@ -79,7 +80,7 @@ final readonly class ChainValueProvider implements BatchValueProviderInterface
             foreach ($open as $name => $one) {
                 $value = $provider instanceof BatchValueProviderInterface ? $given[$name] ?? null : $provider->findValue($one);
 
-                if ($value instanceof ProvidedValue) {
+                if ($value !== null) {
                     $values[$name] = $this->checked($value, $request->scope);
                 }
             }
@@ -88,8 +89,12 @@ final readonly class ChainValueProvider implements BatchValueProviderInterface
         return $values;
     }
 
-    private function checked(ProvidedValue $value, ?ScopeRef $asked): ProvidedValue
+    private function checked(#[SensitiveParameter] mixed $value, ?ScopeRef $asked): ProvidedValue
     {
+        if (!$value instanceof ProvidedValue) {
+            throw InvalidProviderArgument::because('A value provider answered with something that is not a ProvidedValue.');
+        }
+
         if ($value->scope instanceof ScopeRef && (!$asked instanceof ScopeRef || !$value->scope->equals($asked))) {
             throw InvalidProviderArgument::because('A value provider answered with the value of another scope.');
         }

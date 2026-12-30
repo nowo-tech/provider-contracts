@@ -16,7 +16,8 @@ namespace Nowo\ProviderContracts\Feature;
 interface BatchFeatureGateInterface extends FeatureGateInterface
 {
     /**
-     * @return array<string, bool> by feature name; a missing name means "not known", as null does
+     * @return array<string, bool> by feature name. Put false for each feature that is off; do not leave it out: a missing
+     *                             name means "not known", and the next gate is asked. Anything else than true is off
      */
     public function decideFeatures(BatchFeatureRequest $request): array;
 }

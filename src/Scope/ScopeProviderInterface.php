@@ -32,6 +32,8 @@ interface ScopeProviderInterface
      * of a type this provider knows, so ids cannot be probed. The bundle uses the scope of the decision, never the
      * requested one: the provider may answer with the canonical id.
      *
+     * Warning for callers: a refusal is an object, so it is true in a condition. Ask through {@see ScopeGate}.
+     *
      * Null: not mine, that is, a type or a purpose this provider does not know. Only then a chain asks the next one. When
      * nobody decides, the choice is refused.
      */

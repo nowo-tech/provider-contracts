@@ -2,7 +2,7 @@
 
 **Baseline spec**: [`spec.md`](spec.md)
 **Package**: `nowo-tech/provider-contracts`
-**Last audited**: 2026-12-30 (`git ls-files src | wc -l` → 54)
+**Last audited**: 2026-12-30 (`git ls-files src | wc -l` → 55)
 
 ## Contracts (`src/`)
 
@@ -32,7 +32,7 @@
 | `Feature/FeatureRequest.php` | FR-FEA-001, FR-WORKER-001 | Mapped |
 | `Feature/FixedFeatureGate.php` | FR-DEF-001, FR-WORKER-001 | Mapped |
 | `Internal/RestoresChecked.php` | FR-REF-005, FR-WORKER-001 | Mapped |
-| `Internal/Syntax.php` | FR-REF-001, FR-REF-002, FR-WORKER-001 | Mapped |
+| `Internal/Syntax.php` | FR-REF-001, FR-REF-002, FR-REF-006, FR-WORKER-001 | Mapped |
 | `Internal/TypedReference.php` | FR-REF-002, FR-REF-003, FR-REF-004, FR-WORKER-001 | Mapped |
 | `People/ArrayPeopleDirectory.php` | FR-DEF-001, FR-WORKER-001 | Mapped |
 | `People/ChainPeopleDirectory.php` | FR-DEF-002, FR-WORKER-001 | Mapped |
@@ -48,6 +48,7 @@
 | `Scope/ScopeChoiceRequest.php` | FR-SCO-001, FR-WORKER-001 | Mapped |
 | `Scope/ScopeDecision.php` | FR-SCO-001, FR-WORKER-001 | Mapped |
 | `Scope/ScopeDirectoryInterface.php` | FR-SCO-002 | Mapped |
+| `Scope/ScopeGate.php` | FR-SCO-001, FR-WORKER-001 | Mapped |
 | `Scope/ScopeListRequest.php` | FR-SCO-001, FR-WORKER-001 | Mapped |
 | `Scope/ScopeNamesRequest.php` | FR-SCO-002, FR-WORKER-001 | Mapped |
 | `Scope/ScopeProviderInterface.php` | FR-SCO-001 | Mapped |
@@ -67,4 +68,4 @@
 
 | Category | Files | Mapped |
 | --- | ---: | ---: |
-| **Total production sources** | **54** | **54** |
+| **Total production sources** | **55** | **55** |

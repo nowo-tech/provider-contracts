@@ -13,6 +13,9 @@ use Nowo\ProviderContracts\ProviderContext;
  * The default scope provider: one level, owned by the signed-in person, whose id is the person's id. An anonymous
  * visitor gets nothing, and nobody can choose another person's scope.
  *
+ * It serves every purpose: whatever the bundle asks for, a person may choose their own scope. Write a provider of your own
+ * when a purpose must not offer it.
+ *
  * @author Héctor Franco Aceituno <hectorfranco@nowo.tech>
  * @copyright 2026 Nowo.tech
  */

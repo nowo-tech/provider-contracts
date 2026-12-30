@@ -6,6 +6,7 @@ namespace Nowo\ProviderContracts\Value;
 
 use Nowo\ProviderContracts\Exception\InvalidProviderArgument;
 use Nowo\ProviderContracts\Internal\RestoresChecked;
+use Nowo\ProviderContracts\Internal\Syntax;
 use Nowo\ProviderContracts\Scope\ScopeRef;
 
 /**
@@ -18,6 +19,9 @@ final readonly class BatchValueRequest
 {
     use RestoresChecked;
 
+    /** @var list<string> */
+    public array $keys;
+
     /**
      * @param string $namespace the bundle, see {@see ValueRequest::$namespace}
      * @param list<string> $keys the settings, see {@see ValueRequest::$key}
@@ -26,9 +30,13 @@ final readonly class BatchValueRequest
      */
     public function __construct(
         public string $namespace,
-        public array $keys,
+        array $keys,
         public ?ScopeRef $scope = null,
     ) {
+        $keys = Syntax::detachedList($keys);
+        Syntax::assertStrings($keys, 'The list of keys');
+
+        $this->keys = $keys;
         $this->single();
     }
 

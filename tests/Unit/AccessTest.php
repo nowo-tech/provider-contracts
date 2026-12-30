@@ -105,18 +105,41 @@ final class AccessTest extends TestCase
         self::assertSame(['board:1'], $this->keys($gate->grantedAmong($this->request(), $this->boards('1'))));
     }
 
-    public function testAnAnswerThatIsNotABooleanIsNoAnswer(): void
+    public function testAnAnswerThatIsNotTrueIsAFinalNo(): void
     {
         /* @phpstan-ignore argument.type (a careless host application) */
-        $careless = $this->batch(static fn (): array => ['board:1' => 1, 'board:2' => 'yes', 'board:3' => [true]]);
-        $boards   = $this->boards('1', '2', '3');
+        $careless = $this->batch(static fn (): array => ['board:1' => 0, 'board:2' => 'no', 'board:3' => 1, 'board:4' => [true], 'board:5' => null]);
+        $boards   = $this->boards('1', '2', '3', '4', '5', '6');
+        $lax      = $this->decider(true);
 
         self::assertSame([], (new AccessGate($careless))->grantedAmong($this->request(), $boards));
-        self::assertSame([], (new ChainAccessDecider($careless))->decideAccessToMany(new BatchAccessRequest($this->request(), $boards)));
+
+        // Null and a missing key are "not known", so only these two reach the lax decider.
+        self::assertSame(['board:5', 'board:6'], $this->keys((new AccessGate($careless, $lax))->grantedAmong($this->request(), $boards)));
         self::assertSame(
-            ['board:1' => false, 'board:2' => false, 'board:3' => false],
-            (new ChainAccessDecider($careless, $this->decider(false)))->decideAccessToMany(new BatchAccessRequest($this->request(), $boards)),
+            ['board:1' => false, 'board:2' => false, 'board:3' => false, 'board:4' => false],
+            (new ChainAccessDecider($careless))->decideAccessToMany(new BatchAccessRequest($this->request(), $boards)),
         );
+    }
+
+    public function testRelatedNamesAreAskedWithoutTheSubject(): void
+    {
+        // This decider answers by subject, against the contract: one question and a page must still agree.
+        $decider = new class implements RelatedAccessDeciderInterface {
+            public function decideAccess(AccessRequest $request): bool
+            {
+                return true;
+            }
+
+            public function knownRelatedNames(AccessRequest $request): array
+            {
+                return $request->subject instanceof SubjectRef ? ['board'] : [];
+            }
+        };
+        $request = $this->useTemplate(['board' => new SubjectRef('board', '1')]);
+
+        self::assertFalse((new AccessGate($decider))->isGranted($request));
+        self::assertSame([], (new AccessGate($decider))->grantedAmong($request, [new SubjectRef('template', '5')]));
     }
 
     public function testADeciderThatDoesNotKnowTheRelatedSubjectsNeverGrants(): void

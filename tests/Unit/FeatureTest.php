@@ -82,13 +82,16 @@ final class FeatureTest extends TestCase
                 $this->calls[] = $request->features;
 
                 /* @phpstan-ignore return.type (a careless host application) */
-                return ['dns' => true, 'wiki' => 'on', 'other' => true];
+                return ['dns' => true, 'wiki' => 'on', 'mail' => 0, 'other' => true];
             }
         };
-        $chain = new ChainFeatureGate(new FixedFeatureGate(['crm' => false]), $batch, new FixedFeatureGate(['crm' => true, 'wiki' => false]));
+        $chain = new ChainFeatureGate(new FixedFeatureGate(['crm' => false]), $batch, new FixedFeatureGate(['crm' => true, 'wiki' => true, 'mail' => true, 'chat' => true]));
 
-        self::assertSame(['crm' => false, 'dns' => true, 'wiki' => false], $chain->decideFeatures(new BatchFeatureRequest(['crm', 'dns', 'wiki', 'chat'])));
-        self::assertSame([['dns', 'wiki', 'chat']], $calls->getArrayCopy());
+        self::assertSame(
+            ['crm' => false, 'dns' => true, 'wiki' => false, 'mail' => false, 'chat' => true],
+            $chain->decideFeatures(new BatchFeatureRequest(['crm', 'dns', 'wiki', 'mail', 'chat', 'none'])),
+        );
+        self::assertSame([['dns', 'wiki', 'mail', 'chat', 'none']], $calls->getArrayCopy());
         self::assertSame(['crm' => false], $chain->decideFeatures(new BatchFeatureRequest(['crm'])));
         self::assertCount(1, $calls);
     }

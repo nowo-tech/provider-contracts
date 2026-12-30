@@ -19,6 +19,8 @@ interface RelatedAccessDeciderInterface extends AccessDeciderInterface
      * The names in {@see AccessRequest::$related} that this decider checks for the action of the request. Write them down
      * as constants; do not return the names of the request.
      *
+     * Answer by the action only. The package always asks without a subject, for one question and for a page alike.
+     *
      * When the request has a name that is not in the list, a yes of this decider counts as no.
      *
      * @return list<string>
